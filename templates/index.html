@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>CompetitorPulse — Website Change Monitor</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f7fafc;color:#2d3748}
+    header{background:#1a202c;color:white;padding:16px 24px}
+    .container{max-width:1100px;margin:0 auto;padding:24px 16px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+    .stat{background:white;border-radius:8px;padding:16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+    .stat .num{font-size:1.8rem;font-weight:bold}
+    .stat .lbl{font-size:.75rem;color:#718096;margin-top:2px}
+    .card{background:white;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);padding:22px;margin-bottom:20px}
+    h2{font-size:1rem;font-weight:600;color:#4a5568;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+    label{display:block;font-size:.8rem;font-weight:600;color:#4a5568;margin-bottom:3px}
+    input,select{width:100%;padding:7px 10px;border:1px solid #e2e8f0;border-radius:5px;font-size:.88rem;margin-bottom:8px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    button{padding:7px 14px;border:none;border-radius:5px;cursor:pointer;font-size:.88rem}
+    .btn-primary{background:#1a202c;color:white}
+    .btn-sm{padding:4px 10px;font-size:.78rem}
+    .btn-blue{background:#2b6cb0;color:white}
+    .btn-red{background:#e53e3e;color:white}
+    table{width:100%;border-collapse:collapse;font-size:.84rem}
+    th{background:#edf2f7;padding:8px;text-align:left;font-size:.72rem;text-transform:uppercase;color:#718096;letter-spacing:.05em}
+    td{padding:9px 8px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+    .badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:.72rem;font-weight:600}
+    .b-active{background:#c6f6d5;color:#276749}
+    .b-inactive{background:#e2e8f0;color:#718096}
+    .change-item{border:1px solid #e2e8f0;border-radius:6px;padding:12px;margin-bottom:8px}
+    .change-item.new{border-color:#e53e3e;background:#fff5f5}
+    .diff-preview{background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;padding:8px;font-family:monospace;font-size:.78rem;max-height:120px;overflow:auto;margin-top:6px;white-space:pre}
+    .msg{padding:8px;border-radius:5px;margin-top:8px;font-size:.85rem}
+    .msg-ok{background:#c6f6d5;color:#276749}
+    .msg-err{background:#fed7d7;color:#c53030}
+    @media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.grid-2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <h1 style="font-size:1.3rem">🔍 CompetitorPulse — Website Change Monitor</h1>
+</header>
+<div class="container">
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat"><div class="num" id="s-targets" style="color:#2b6cb0">—</div><div class="lbl">Targets Monitored</div></div>
+    <div class="stat"><div class="num" id="s-changes" style="color:#e53e3e">—</div><div class="lbl">Changes (7 days)</div></div>
+    <div class="stat"><div class="num" id="s-active" style="color:#276749">—</div><div class="lbl">Active Monitors</div></div>
+    <div class="stat"><div class="num" id="s-last" style="color:#718096" style="font-size:1rem">—</div><div class="lbl">Most Active Target</div></div>
+  </div>
+
+  <!-- Add target -->
+  <div class="card">
+    <h2>Add Monitoring Target</h2>
+    <div class="grid-2">
+      <div>
+        <label>Target ID (unique slug)</label><input id="t-id" placeholder="acme-pricing"/>
+        <label>Display Name</label><input id="t-name" placeholder="Acme Corp — Pricing Page"/>
+        <label>URL to Monitor</label><input id="t-url" type="url" placeholder="https://competitor.com/pricing"/>
+        <label>CSS Selector (optional — narrows scope)</label><input id="t-selector" placeholder=".pricing-table, #plans"/>
+      </div>
+      <div>
+        <label>Check Interval (minutes)</label><input id="t-interval" type="number" value="60" min="5"/>
+        <label>Alert Email</label><input id="t-email" type="email" placeholder="you@company.com"/>
+        <label>Webhook URL (optional)</label><input id="t-webhook" placeholder="https://hooks.slack.com/..."/>
+        <label>Tags (comma separated)</label><input id="t-tags" placeholder="pricing, features, homepage"/>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="addTarget()">+ Add Target</button>
+    <div id="add-msg"></div>
+  </div>
+
+  <!-- Targets list -->
+  <div class="card">
+    <h2>Monitored Targets <button class="btn-sm btn-blue" onclick="checkAll()">Check All Now</button></h2>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>URL</th><th>Interval</th><th>Last Checked</th><th>Changes</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="targets-table"></tbody>
+    </table>
+    <div id="no-targets" style="text-align:center;color:#a0aec0;padding:24px;display:none">No targets yet. Add your first competitor above.</div>
+  </div>
+
+  <!-- Recent changes -->
+  <div class="card">
+    <h2>Recent Changes</h2>
+    <div id="changes-list"><p style="color:#a0aec0">Loading...</p></div>
+  </div>
+</div>
+
+<script>
+const BASE='';
+
+async function loadDashboard(){
+  const d=await fetch(`${BASE}/api/dashboard`).then(r=>r.json()).catch(()=>({}));
+  document.getElementById('s-targets').textContent=d.total_targets||0;
+  document.getElementById('s-changes').textContent=d.changes_last_7d||0;
+  document.getElementById('s-active').textContent=d.total_targets||0;
+  const ma=d.most_active_targets;
+  document.getElementById('s-last').textContent=ma&&ma.length?ma[0][0]:'—';
+}
+
+async function loadTargets(){
+  const d=await fetch(`${BASE}/api/targets`).then(r=>r.json()).catch(()=>({targets:[]}));
+  const tbody=document.getElementById('targets-table');
+  const noMsg=document.getElementById('no-targets');
+  tbody.innerHTML='';
+  if(!d.targets.length){noMsg.style.display='block';return;}
+  noMsg.style.display='none';
+  d.targets.forEach(t=>{
+    const sc=t.active?'b-active':'b-inactive';
+    tbody.innerHTML+=`<tr>
+      <td><strong>${t.name}</strong>${t.tags&&t.tags.length?'<br><span style="font-size:.72rem;color:#718096">'+t.tags.join(', ')+'</span>':''}</td>
+      <td style="font-size:.78rem"><a href="${t.url}" target="_blank" style="color:#4299e1">${t.url.substring(0,50)}...</a></td>
+      <td>${t.check_interval_minutes}m</td>
+      <td style="font-size:.78rem">${t.last_checked?new Date(t.last_checked).toLocaleString():'Never'}</td>
+      <td><strong>${t.change_count||0}</strong></td>
+      <td><span class="badge ${sc}">${t.active?'active':'paused'}</span></td>
+      <td style="display:flex;gap:4px">
+        <button class="btn-sm btn-blue" onclick="checkNow('${t.target_id}')">Check</button>
+        <button class="btn-sm btn-red" onclick="deleteTarget('${t.target_id}')">Delete</button>
+      </td>
+    </tr>`;
+  });
+}
+
+async function loadChanges(){
+  const d=await fetch(`${BASE}/api/changes?limit=10`).then(r=>r.json()).catch(()=>({changes:[]}));
+  const el=document.getElementById('changes-list');
+  if(!d.changes.length){el.innerHTML='<p style="color:#a0aec0">No changes detected yet. Add targets and run a check.</p>';return;}
+  el.innerHTML=d.changes.map(c=>`
+    <div class="change-item">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>${c.target_name||c.target_id}</strong>
+        <span style="font-size:.75rem;color:#718096">${new Date(c.detected_at).toLocaleString()}</span>
+      </div>
+      <div style="font-size:.8rem;color:#718096;margin:4px 0"><a href="${c.url}" target="_blank" style="color:#4299e1">${c.url}</a></div>
+      <div style="font-size:.8rem;margin-top:4px">
+        <span style="color:#276749">+${c.lines_added} added</span> ·
+        <span style="color:#e53e3e">-${c.lines_removed} removed</span>
+      </div>
+      ${c.diff_preview?`<div class="diff-preview">${c.diff_preview.substring(0,400)}</div>`:''}
+    </div>`).join('');
+}
+
+async function addTarget(){
+  const tags=document.getElementById('t-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  const body={
+    target_id:document.getElementById('t-id').value,
+    name:document.getElementById('t-name').value,
+    url:document.getElementById('t-url').value,
+    selector:document.getElementById('t-selector').value||null,
+    check_interval_minutes:parseInt(document.getElementById('t-interval').value)||60,
+    alert_email:document.getElementById('t-email').value||null,
+    webhook_url:document.getElementById('t-webhook').value||null,
+    tags,active:true,
+  };
+  const r=await fetch(`${BASE}/api/targets`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();
+  document.getElementById('add-msg').innerHTML=r.ok?`<div class="msg msg-ok">Target added and monitoring started!</div>`:`<div class="msg msg-err">${d.detail||'Error'}</div>`;
+  if(r.ok){loadTargets();loadDashboard();}
+}
+
+async function checkNow(id){
+  await fetch(`${BASE}/api/check`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_id:id,force:true})});
+  setTimeout(()=>{loadTargets();loadChanges();loadDashboard();},3000);
+}
+
+async function checkAll(){
+  const d=await fetch(`${BASE}/api/targets`).then(r=>r.json());
+  for(const t of (d.targets||[])){
+    await fetch(`${BASE}/api/check`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_id:t.target_id,force:true})});
+  }
+  alert('Checks queued for all targets. Refresh in a few seconds.');
+}
+
+async function deleteTarget(id){
+  if(!confirm('Delete this target?'))return;
+  await fetch(`${BASE}/api/targets/${id}`,{method:'DELETE'});
+  loadTargets();loadDashboard();
+}
+
+loadDashboard();loadTargets();loadChanges();
+setInterval(()=>{loadDashboard();loadTargets();loadChanges();},30000);
+</script>
+</body>
+</html>
